@@ -1,0 +1,99 @@
+system {
+    host-name C1-1;
+    root-authentication {
+        encrypted-password "$6$dd/XalFR$aDKpnEeOH9GguOlJA0NcPA2Bx8JMVqqm1HtQCH2DCkdg7l1E.H6pyva/jm6jUec.eCVk7tZozCPSWmTWtlpsh0"; ## SECRET-DATA
+    }
+    services {
+        ssh {
+            root-login allow;
+        }
+    }
+    arp {
+        aging-timer 5;
+    }
+    syslog {
+        file interactive-commands {
+            interactive-commands any;
+        }
+        file messages {
+            any notice;
+            authorization info;
+        }
+    }
+    processes {
+        dhcp-service {
+            traceoptions {
+                file dhcp_logfile size 10m;
+                level all;
+                flag packet;
+            }
+        }
+    }
+}
+chassis {
+    aggregated-devices {
+        ethernet {
+            device-count 2;
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        ether-options {
+            802.3ad ae0;
+        }
+    }
+    ge-0/0/1 {
+        ether-options {
+            802.3ad ae0;
+        }
+    }
+    ae0 {
+        aggregated-ether-options {
+            lacp {
+                active;
+            }
+        }
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members VLAN10;
+                }
+            }
+        }
+    }
+    fxp0 {
+        unit 0 {
+            family inet {
+                address 192.168.147.22/24;
+            }
+        }
+    }
+    irb {
+        unit 10 {
+            family inet {
+                address 10.10.0.10/24;
+            }
+        }
+    }
+}
+protocols {
+    router-advertisement {
+        interface fxp0.0 {
+            managed-configuration;
+        }
+    }
+    lldp {
+        interface all;
+    }
+    lldp-med {
+        interface all;
+    }
+}
+vlans {
+    VLAN10 {
+        vlan-id 10;
+        l3-interface irb.10;
+    }
+}

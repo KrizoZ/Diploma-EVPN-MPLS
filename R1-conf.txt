@@ -1,0 +1,250 @@
+system {
+    host-name R1;
+    root-authentication {
+        encrypted-password "$6$fZ.sa93t$.zENuKL8xuX25F5k96ZbEP3KaHB0OUz5V9i0N0TV0AJ1BHpGufWgIR2tJsde2Q9p.Bk1jLM2iy4sy0oleeNUp0"; ## SECRET-DATA
+    }
+    services {
+        ssh {
+            root-login allow;
+        }
+    }
+    arp {
+        aging-timer 5;
+    }
+    syslog {
+        file interactive-commands {
+            interactive-commands any;
+        }
+        file messages {
+            any notice;
+            authorization info;
+        }
+    }
+    processes {
+        dhcp-service {
+            traceoptions {
+                file dhcp_logfile size 10m;
+                level all;
+                flag packet;
+            }
+        }
+    }
+}
+chassis {
+    aggregated-devices {
+        ethernet {
+            device-count 5;
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        unit 0 {
+            description "Link to R2";
+            family inet {
+                address 10.0.12.1/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/1 {
+        unit 0 {
+            description "Link to R6";
+            family inet {
+                address 10.0.16.1/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/2 {
+        description "LACP to C1-1";
+        ether-options {
+            802.3ad ae1;
+        }
+    }
+    ge-0/0/3 {
+        description "LACP to C2-1";
+        esi {
+            00:22:22:22:22:22:22:22:22:22;
+            all-active;
+        }
+        ether-options {
+            802.3ad ae2;
+        }
+    }
+    ae1 {
+        description "Link to Customer C1-1";
+        esi {
+            00:11:11:11:11:11:11:11:11:11;
+            single-active;
+            df-election-type {
+                preference {
+                    value 200;
+                }
+            }
+        }
+        aggregated-ether-options {
+            lacp {
+                active;
+                system-id 02:11:11:11:11:11;
+                admin-key 100;
+            }
+        }
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members VLAN10;
+                }
+            }
+        }
+    }
+    ae2 {
+        description "EVPN C2-1";
+        aggregated-ether-options {
+            lacp {
+                active;
+                system-id 02:22:22:22:22:22;
+                admin-key 200;
+            }
+        }
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members VLAN20;
+                }
+            }
+        }
+    }
+    fxp0 {
+        unit 0 {
+            family inet {
+                address 192.168.147.16/24;
+            }
+        }
+    }
+    irb {
+        unit 20 {
+            proxy-arp;
+            family inet {
+                address 10.20.0.1/24;
+            }
+            mac 00:00:5e:00:01:01;
+        }
+    }
+    lo0 {
+        description "Loopback address";
+        unit 0 {
+            family inet {
+                address 10.0.0.1/32;
+            }
+        }
+    }
+}
+multi-chassis {
+    mc-lag {
+        consistency-check;
+    }
+}
+routing-instances {
+    EVPN-C1 {
+        instance-type virtual-switch;
+        protocols {
+            evpn {
+                encapsulation mpls;
+                extended-vlan-list 10;
+            }
+        }
+        interface ae1.0;
+        route-distinguisher 10.0.0.1:10;
+        vrf-target target:65000:10;
+        vlans {
+            VLAN10 {
+                vlan-id 10;
+            }
+        }
+    }
+    EVPN-C2 {
+        instance-type virtual-switch;
+        protocols {
+            evpn {
+                encapsulation mpls;
+                extended-vlan-list 20;
+            }
+        }
+        interface ae2.0;
+        route-distinguisher 10.0.0.1:20;
+        vrf-target target:65000:20;
+        vlans {
+            VLAN20 {
+                vlan-id 20;
+                l3-interface irb.20;
+            }
+        }
+    }
+}
+routing-options {
+    router-id 10.0.0.1;
+    autonomous-system 65000;
+}
+protocols {
+    router-advertisement {
+        interface fxp0.0 {
+            managed-configuration;
+        }
+    }
+    ##
+    ## Warning: requires 'bgp' license
+    ##
+    bgp {
+        group EVPN-RR-CLIENT {
+            type internal;
+            local-address 10.0.0.1;
+            family inet-vpn {
+                unicast;
+            }
+            family evpn {
+                signaling;
+            }
+            neighbor 10.0.0.2;
+            neighbor 10.0.0.5;
+        }
+        group EVPN-RR-MESH {
+            family inet-vpn {
+                unicast;
+            }
+        }
+    }
+    evpn {
+        default-gateway no-gateway-community;
+    }
+    ldp {
+        transport-address 10.0.0.1;
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+    }
+    ##
+    ## Warning: requires 'mpls' license
+    ##
+    mpls {
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+    }
+    ospf {
+        traffic-engineering;
+        area 0.0.0.0 {
+            interface ge-0/0/0.0;
+            interface ge-0/0/1.0;
+            interface lo0.0 {
+                passive;
+            }
+        }
+    }
+    lldp {
+        interface all;
+    }
+    lldp-med {
+        interface all;
+    }
+}

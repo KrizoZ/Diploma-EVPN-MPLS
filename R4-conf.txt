@@ -1,0 +1,148 @@
+system {
+    host-name R4;
+    root-authentication {
+        encrypted-password "$6$6THW62Rl$y9CnG.tkO78DBr2kdkHDiKUjGmgEp.TI/Oe6VdKPjTgd.XMsgWUr9YjuJ526k02Qab33ijTpwHHKf99dKJgK8/"; ## SECRET-DATA
+    }
+    services {
+        ssh {
+            root-login allow;
+        }
+    }
+    arp {
+        aging-timer 5;
+    }
+    syslog {
+        file interactive-commands {
+            interactive-commands any;
+        }
+        file messages {
+            any notice;
+            authorization info;
+        }
+    }
+    processes {
+        dhcp-service {
+            traceoptions {
+                file dhcp_logfile size 10m;
+                level all;
+                flag packet;
+            }
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        unit 0 {
+            description R3_Link;
+            family inet {
+                address 10.0.34.2/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/1 {
+        unit 0 {
+            description R5_Link;
+            family inet {
+                address 10.0.45.1/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/2 {
+        unit 0 {
+            family inet {
+                address 10.42.0.1/24;
+            }
+        }
+    }
+    fxp0 {
+        unit 0 {
+            family inet {
+                address 192.168.147.19/24;
+            }
+        }
+    }
+    lo0 {
+        unit 0 {
+            family inet {
+                address 10.0.0.4/32;
+            }
+        }
+    }
+}
+multi-chassis {
+    mc-lag {
+        consistency-check;
+    }
+}
+routing-instances {
+    VRF-C3 {
+        instance-type vrf;
+        interface ge-0/0/2.0;
+        route-distinguisher 10.0.0.4:30;
+        vrf-target target:65000:30;
+        vrf-table-label;
+    }
+}
+routing-options {
+    router-id 10.0.0.4;
+    autonomous-system 65000;
+}
+protocols {
+    router-advertisement {
+        interface fxp0.0 {
+            managed-configuration;
+        }
+    }
+    ##
+    ## Warning: requires 'bgp' license
+    ##
+    bgp {
+        group EVPN-RR-CLIENT {
+            type internal;
+            local-address 10.0.0.4;
+            family inet-vpn {
+                unicast;
+            }
+            family evpn {
+                signaling;
+            }
+            neighbor 10.0.0.2;
+            neighbor 10.0.0.5;
+        }
+        group EVPN-RR-MESH {
+            family inet-vpn {
+                unicast;
+            }
+        }
+    }
+    ldp {
+        transport-address 10.0.0.4;
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+    }
+    ##
+    ## Warning: requires 'mpls' license
+    ##
+    mpls {
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+    }
+    ospf {
+        traffic-engineering;
+        area 0.0.0.0 {
+            interface ge-0/0/0.0;
+            interface ge-0/0/1.0;
+            interface lo0.0 {
+                passive;
+            }
+        }
+    }
+    lldp {
+        interface all;
+    }
+    lldp-med {
+        interface all;
+    }
+}

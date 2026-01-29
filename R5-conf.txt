@@ -1,0 +1,226 @@
+system {
+    host-name R5;
+    root-authentication {
+        encrypted-password "$6$1nlo.Rg8$CscR2ehr6GpFea3CW1.6vhKcsqi.vyHGJRkk/TBKu52dovPv/tZGKm.SXV2jfCHp/QyBMO9TNED.GAlQrMnzr/"; ## SECRET-DATA
+    }
+    services {
+        ssh {
+            root-login allow;
+        }
+    }
+    arp {
+        aging-timer 5;
+    }
+    syslog {
+        file interactive-commands {
+            interactive-commands any;
+        }
+        file messages {
+            any notice;
+            authorization info;
+        }
+    }
+    processes {
+        dhcp-service {
+            traceoptions {
+                file dhcp_logfile size 10m;
+                level all;
+                flag packet;
+            }
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        unit 0 {
+            description R6_Link;
+            family inet {
+                address 10.0.56.1/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/1 {
+        unit 0 {
+            description R4_Link;
+            family inet {
+                address 10.0.45.2/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/2 {
+        unit 0 {
+            family inet {
+                address 10.0.25.2/30;
+            }
+            family mpls;
+        }
+    }
+    ge-0/0/3 {
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members VLAN20;
+                }
+            }
+        }
+    }
+    ge-0/0/4 {
+        unit 0 {
+            family ethernet-switching {
+                interface-mode access;
+                vlan {
+                    members VLAN10;
+                }
+            }
+        }
+    }
+    fxp0 {
+        unit 0 {
+            family inet {
+                address 192.168.147.20/24;
+            }
+        }
+    }
+    irb {
+        unit 20 {
+            proxy-arp;
+            family inet {
+                address 10.20.0.1/24;
+            }
+            mac 00:00:5e:00:01:01;
+        }
+    }
+    lo0 {
+        unit 0 {
+            family inet {
+                address 10.0.0.5/32;
+            }
+        }
+    }
+}
+multi-chassis {
+    mc-lag {
+        consistency-check;
+    }
+}
+routing-instances {
+    EVPN-C1 {
+        instance-type virtual-switch;
+        protocols {
+            evpn {
+                encapsulation mpls;
+                extended-vlan-list 10;
+            }
+        }
+        interface ge-0/0/4.0;
+        route-distinguisher 10.0.0.5:10;
+        vrf-target target:65000:10;
+        vlans {
+            VLAN10 {
+                vlan-id 10;
+            }
+        }
+    }
+    EVPN-C2 {
+        instance-type virtual-switch;
+        protocols {
+            evpn {
+                encapsulation mpls;
+                extended-vlan-list 20;
+            }
+        }
+        interface ge-0/0/3.0;
+        route-distinguisher 10.0.0.5:20;
+        vrf-target target:65000:20;
+        vlans {
+            VLAN20 {
+                vlan-id 20;
+                l3-interface irb.20;
+            }
+        }
+    }
+}
+routing-options {
+    router-id 10.0.0.5;
+    autonomous-system 65000;
+}
+protocols {
+    router-advertisement {
+        interface fxp0.0 {
+            managed-configuration;
+        }
+    }
+    ##
+    ## Warning: requires 'bgp' license
+    ##
+    bgp {
+        group EVPN-RR-MESH {
+            type internal;
+            local-address 10.0.0.5;
+            family inet-vpn {
+                unicast;
+            }
+            family evpn {
+                signaling;
+            }
+            cluster 10.0.0.5;
+            neighbor 10.0.0.1 {
+                cluster 10.0.0.5;
+            }
+            neighbor 10.0.0.2 {
+                cluster 10.0.0.5;
+            }
+            neighbor 10.0.0.3 {
+                cluster 10.0.0.5;
+            }
+            neighbor 10.0.0.4 {
+                cluster 10.0.0.5;
+            }
+            neighbor 10.0.0.6 {
+                cluster 10.0.0.5;
+            }
+        }
+        group EVPN-RR-CLIENT {
+            family inet-vpn {
+                unicast;
+            }
+        }
+    }
+    evpn {
+        default-gateway no-gateway-community;
+    }
+    ldp {
+        transport-address 10.0.0.5;
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+        interface ge-0/0/2.0;
+    }
+    ##
+    ## Warning: requires 'mpls' license
+    ##
+    mpls {
+        interface ge-0/0/0.0;
+        interface ge-0/0/1.0;
+        interface ge-0/0/2.0;
+    }
+    ospf {
+        traffic-engineering;
+        area 0.0.0.0 {
+            interface ge-0/0/0.0;
+            interface ge-0/0/1.0;
+            interface lo0.0 {
+                passive;
+            }
+            interface ge-0/0/2.0;
+        }
+    }
+    lldp {
+        interface all;
+    }
+    lldp-med {
+        interface all;
+    }
+}
